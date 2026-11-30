@@ -1,0 +1,36 @@
+# 1.0: дождь на улице (weather/RainWeather, биом bodycamhorror:dead_rain). Строит «Больницу» и проверяет,
+# что идёт дождь без грозы, а под картой стоит биом с осадками. Снимает кадры: снаружи (дождь виден)
+# и внутри корпуса (дождя нет, слышен глухо). Раскат грома: в конфиге thunderMinSeconds/thunderMaxSeconds.
+# Запуск: gradlew runClient -PbhFurniture -PbhSize=1920x1080 -PbhTest=tools/tests/rain.txt
+# «bh arena build hospital» в 2000 120 2000: угол забора в 2002 120 2002, точка схемы (x, y, z) = (2002+x, 120+y, 2010+z).
+# Кадры: run/screenshots/rain_*.png. Результат: [bh-test] DONE failures=0.
+
+bh stop
+bh bot remove all
+bh tenant remove
+execute positioned 2000 120 2000 run bh arena build hospital
+expect Hospital built
+time set midnight
+gamerule doDaylightCycle false
+gamerule doWeatherCycle false
+weather clear
+wait 120
+
+# Под картой биом с дождём. alwaysRain сам вернул дождь после «weather clear» (видно на кадрах), а грозу ниже
+# превращает в обычный дождь без молний.
+execute if biome 2046 120 2071 bodycamhorror:dead_rain
+expect Test passed
+weather thunder
+wait 120
+
+gamemode adventure Dev
+tp Dev 2046.5 120 2071.5 180 -8
+wait 80
+hud off
+wait 3
+shot rain_front
+tp Dev 2016.5 120 2040.5 -90 0
+wait 60
+shot rain_inside
+hud on
+gamemode creative Dev

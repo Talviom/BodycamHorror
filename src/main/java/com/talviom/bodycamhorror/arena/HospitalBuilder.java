@@ -141,6 +141,8 @@ public final class HospitalBuilder {
         MapData map = points();
         reconnect();
         Component lobby = LobbyBuilder.build(level, p(-70, 0, 20));
+        // Дождь: биом с осадками под картой и лобби (в the_void готового мира дождя нет).
+        com.talviom.bodycamhorror.weather.RainWeather.paintBiome(level, p(-72, -8, -20), p(102, 40, 76));
         return Component.translatable("bh.cmd.hospital_built", lampCount, map.lootPoints().size(), map.tapePoints().size(), lobby);
     }
 

@@ -26,6 +26,10 @@ public final class HorrorConfig {
     public static final ForgeConfigSpec.IntValue BREAKER_RADIUS;
     public static final ForgeConfigSpec.IntValue SWITCH_COOLDOWN_SECONDS;
 
+    public static final ForgeConfigSpec.BooleanValue ALWAYS_RAIN;
+    public static final ForgeConfigSpec.IntValue THUNDER_MIN_SECONDS;
+    public static final ForgeConfigSpec.IntValue THUNDER_MAX_SECONDS;
+
     public static final ForgeConfigSpec.BooleanValue HEALTH_FEEDBACK;
     public static final ForgeConfigSpec.BooleanValue VIGNETTE;
     public static final ForgeConfigSpec.BooleanValue GLITCH;
@@ -62,6 +66,13 @@ public final class HorrorConfig {
         b.push("sabotage");
         BREAKER_RADIUS = b.comment("Radius (blocks) of lamps controlled by one breaker box").defineInRange("breakerRadius", 24, 4, 128);
         SWITCH_COOLDOWN_SECONDS = b.comment("Cooldown before a breaker or generator can be toggled again").defineInRange("switchCooldownSeconds", 15, 0, 600);
+        b.pop();
+        b.push("weather");
+        ALWAYS_RAIN = b.comment("Keep it raining in the overworld all the time (plain rain, never a thunderstorm with lightning)")
+                .define("alwaysRain", true);
+        THUNDER_MIN_SECONDS = b.comment("Distant thunder (sound only, no lightning) comes once every min..max seconds; 0 turns it off")
+                .defineInRange("thunderMinSeconds", 90, 0, 3600);
+        THUNDER_MAX_SECONDS = b.defineInRange("thunderMaxSeconds", 240, 1, 3600);
         b.pop();
         SERVER_SPEC = b.build();
 

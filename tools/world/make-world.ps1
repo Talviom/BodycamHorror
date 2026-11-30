@@ -12,12 +12,13 @@ $dir = Join-Path $repo "run-world"
 if (Test-Path $dir) { Remove-Item $dir -Recurse -Force }
 New-Item -ItemType Directory -Force $dir | Out-Null
 
-# Плоский мир из бездны: снаружи здания пусто и темно, мобов нет.
+# Плоский мир из бездны: снаружи здания пусто и темно, мобов нет. Биом свой (bodycamhorror:dead_rain):
+# как the_void, но с дождём, в the_void осадков нет.
 $props = @(
     "eula=true",
     "level-name=world",
     "level-type=minecraft\:flat",
-    'generator-settings={"layers"\:[{"block"\:"minecraft\:bedrock","height"\:1}],"biome"\:"minecraft\:the_void"}',
+    'generator-settings={"layers"\:[{"block"\:"minecraft\:bedrock","height"\:1}],"biome"\:"bodycamhorror\:dead_rain"}',
     "generate-structures=false",
     "spawn-monsters=false",
     "spawn-animals=false",
