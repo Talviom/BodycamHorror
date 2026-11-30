@@ -970,12 +970,52 @@ public final class HospitalBuilder {
         }
     }
 
-    /** Аварийные лампы: над генератором, на полу в центре холла, под потолком над мостом галереи. */
+    /**
+     * 1.1: аварийные лампы, длинные плафоны в два блока, только на потолке или на стене. Горят красным,
+     * когда генератор выключен. По каждому коридору обоих этажей каждые ~11 блоков, плюс флигель
+     * с генератором, мост над холлом и две на восточной стене холла (он в два этажа, потолок высоко).
+     * Ставятся только туда, где под потолком воздух и плафону есть место, поэтому вызывать после обрушения
+     * и прочих правок планировки: в завалах ламп не будет.
+     */
     private void emergencyLamps() {
         BlockState e = ModBlocks.EMERGENCY_LAMP.get().defaultBlockState();
-        set(40, 4, -4, e);
-        set(44, 0, 48, e.setValue(EmergencyLampBlock.FLOOR, true));
-        set(44, 8, 45, e);
+        emCeiling(e, 40, 4, -4, true);   // флигель, над генератором
+        emCeiling(e, 44, 8, 45, true);   // мост галереи над холлом
+        emWall(e, 49, 6, 42, Direction.WEST);
+        emWall(e, 49, 6, 49, Direction.WEST);
+        // Средние линии коридоров: {x0, z0, x1, z1}.
+        int[][] runs = {{19, 15, 19, 45}, {69, 15, 69, 45}, {19, 15, 69, 15}, {19, 45, 69, 45}};
+        int[] shifts = {0, 1, -1, 2, -2, 3, -3};
+        for (int y : new int[]{3, 8}) {
+            for (int[] r : runs) {
+                boolean alongX = r[1] == r[3];
+                int from = alongX ? r[0] : r[1], to = alongX ? r[2] : r[3];
+                for (int c = from + 5; c <= to - 3; c += 11) {
+                    for (int sh : shifts) {
+                        int x = alongX ? c + sh : r[0], z = alongX ? r[1] : c + sh;
+                        if (emCeiling(e, x, y, z, false)) break;
+                    }
+                }
+            }
+        }
+    }
+
+    /** Плафон под потолком. Без force только если под потолком воздух и по длинной оси соседи свободны. */
+    private boolean emCeiling(BlockState e, int x, int y, int z, boolean force) {
+        BlockState lamp = EmergencyLampBlock.ceilingFitting(e, d -> get(x + d.getStepX(), y, z + d.getStepZ()).isAir());
+        boolean alongX = lamp.getValue(EmergencyLampBlock.FACING).getAxis() == Direction.Axis.X;
+        boolean fits = get(x, y, z).isAir() && !get(x, y + 1, z).isAir()
+                && get(x + (alongX ? 1 : 0), y, z + (alongX ? 0 : 1)).isAir()
+                && get(x - (alongX ? 1 : 0), y, z - (alongX ? 0 : 1)).isAir();
+        if (!fits && !force) return false;
+        set(x, y, z, lamp);
+        return true;
+    }
+
+    /** Плафон на стене, светит в сторону facing; стена с обратной стороны должна быть. */
+    private void emWall(BlockState e, int x, int y, int z, Direction facing) {
+        if (!get(x, y, z).isAir() || get(x - facing.getStepX(), y, z - facing.getStepZ()).isAir()) return;
+        set(x, y, z, EmergencyLampBlock.wall(e, facing));
     }
 
     // ---------- таблички ----------

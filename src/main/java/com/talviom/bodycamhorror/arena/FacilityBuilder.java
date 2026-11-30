@@ -164,15 +164,24 @@ public final class FacilityBuilder {
     }
 
     /**
-     * 0.9: три аварийные лампы, тёмные при работающем генераторе и тускло-красные без него.
-     * Подвал над генератором и пол в центре зала стоят ровно в центре карты; лампа галереи висит над проходом
+     * 0.9: три аварийные лампы, тёмные при работающем генераторе и красные без него (1.1: все под потолком).
+     * Подвал над генератором и потолок в центре зала стоят ровно в центре карты; лампа галереи висит над проходом
      * у перил, на линии, равноудалённой от обоих выходов (как точки кассеты), поэтому ни одной стороне не ближе.
      */
     private void emergencyLamps() {
         BlockState e = ModBlocks.EMERGENCY_LAMP.get().defaultBlockState();
-        set(24, -2, 16, e);                                                         // подвал, над генератором
-        set(24, 0, 16, e.setValue(com.talviom.bodycamhorror.sabotage.EmergencyLampBlock.FLOOR, true)); // центр зала, на полу
-        set(29, 9, 8, e);                                                           // галерея над залом
+        emCeiling(e, 24, -2, 16);   // подвал, над генератором
+        emCeiling(e, 24, 4, 16);    // 1.1: центр зала, теперь под потолком (на полу аварийных ламп нет)
+        emCeiling(e, 29, 9, 8);     // галерея над залом
+    }
+
+    /** Плафон в два блока под потолком над (x, y, z): поднимается до первого не-воздуха над точкой. */
+    private void emCeiling(BlockState e, int x, int y, int z) {
+        int top = y;
+        while (top < y + 12 && level.getBlockState(p(x, top + 1, z)).isAir()) top++;
+        final int ty = top;
+        set(x, ty, z, com.talviom.bodycamhorror.sabotage.EmergencyLampBlock.ceilingFitting(e,
+                d -> level.getBlockState(p(x + d.getStepX(), ty, z + d.getStepZ())).isAir()));
     }
 
     private int symLamp(int x, int y, int z, BlockState lamp) {

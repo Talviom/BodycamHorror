@@ -188,11 +188,10 @@ public final class LobbyBuilder {
         // Тренировочный угол: две настоящие лампы под щитком угла и аварийная, которая горит, пока щиток выключен.
         set(15, 4, 11, ModBlocks.LAMP.get().defaultBlockState());
         set(18, 4, 11, ModBlocks.LAMP.get().defaultBlockState());
-        set(16, 4, 13, ModBlocks.EMERGENCY_LAMP.get().defaultBlockState().setValue(EmergencyLampBlock.FLOOR, false));
+        set(16, 4, 13, emergencyCeiling(16, 4, 13, false));
         // Над выдачей набора: аварийная лампа, которая горит всегда (просьба 2026-11-28: там было темно, и пусть
         // видно, как она выглядит в матче), и невидимый свет 10, чтобы снаряжение и памятку было видно без фонаря.
-        set(1, 4, 12, ModBlocks.EMERGENCY_LAMP.get().defaultBlockState().setValue(EmergencyLampBlock.FLOOR, false)
-                .setValue(EmergencyLampBlock.LIT, true));
+        set(1, 4, 12, emergencyCeiling(1, 4, 12, true));
         set(1, 2, 11, Blocks.LIGHT.defaultBlockState().setValue(net.minecraft.world.level.block.LightBlock.LEVEL, 10));
         // Потолочный вентилятор над столом инструктажа и камера наблюдения в дальнем углу.
         put(10, 4, 5, null, null, "yuushya:ceiling_fan");
@@ -426,6 +425,12 @@ public final class LobbyBuilder {
     /** Местная точка по координатам схемы: dx слева направо, dz от дальней стены к ближней. */
     private BlockPos at(int dx, int y, int dz) {
         return base.offset(20 - dx, y, 14 - dz);
+    }
+
+    /** 1.1: аварийный плафон в два блока под потолком, вдоль той оси, где по бокам не стена. */
+    private BlockState emergencyCeiling(int dx, int y, int dz, boolean lit) {
+        BlockState e = ModBlocks.EMERGENCY_LAMP.get().defaultBlockState().setValue(EmergencyLampBlock.LIT, lit);
+        return EmergencyLampBlock.ceilingFitting(e, d -> level.getBlockState(at(dx + d.getStepX(), y, dz + d.getStepZ())).isAir());
     }
 
     private void set(int dx, int y, int dz, BlockState s) {

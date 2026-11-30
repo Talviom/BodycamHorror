@@ -1,16 +1,70 @@
 {
   "variants": {
-    "floor=false,lit=true": {
+    "facing=north,lit=true,wall=false": {
+      "model": "bodycamhorror:block/emergency_lamp",
+      "y": 90
+    },
+    "facing=north,lit=true,wall=true": {
+      "model": "bodycamhorror:block/emergency_lamp",
+      "x": 90,
+      "y": 180
+    },
+    "facing=south,lit=true,wall=false": {
+      "model": "bodycamhorror:block/emergency_lamp",
+      "y": 90
+    },
+    "facing=south,lit=true,wall=true": {
+      "model": "bodycamhorror:block/emergency_lamp",
+      "x": 90
+    },
+    "facing=west,lit=true,wall=false": {
       "model": "bodycamhorror:block/emergency_lamp"
     },
-    "floor=false,lit=false": {
+    "facing=west,lit=true,wall=true": {
+      "model": "bodycamhorror:block/emergency_lamp",
+      "x": 90,
+      "y": 90
+    },
+    "facing=east,lit=true,wall=false": {
+      "model": "bodycamhorror:block/emergency_lamp"
+    },
+    "facing=east,lit=true,wall=true": {
+      "model": "bodycamhorror:block/emergency_lamp",
+      "x": 90,
+      "y": 270
+    },
+    "facing=north,lit=false,wall=false": {
+      "model": "bodycamhorror:block/emergency_lamp_off",
+      "y": 90
+    },
+    "facing=north,lit=false,wall=true": {
+      "model": "bodycamhorror:block/emergency_lamp_off",
+      "x": 90,
+      "y": 180
+    },
+    "facing=south,lit=false,wall=false": {
+      "model": "bodycamhorror:block/emergency_lamp_off",
+      "y": 90
+    },
+    "facing=south,lit=false,wall=true": {
+      "model": "bodycamhorror:block/emergency_lamp_off",
+      "x": 90
+    },
+    "facing=west,lit=false,wall=false": {
       "model": "bodycamhorror:block/emergency_lamp_off"
     },
-    "floor=true,lit=true": {
-      "model": "bodycamhorror:block/emergency_lamp_floor"
+    "facing=west,lit=false,wall=true": {
+      "model": "bodycamhorror:block/emergency_lamp_off",
+      "x": 90,
+      "y": 90
     },
-    "floor=true,lit=false": {
-      "model": "bodycamhorror:block/emergency_lamp_floor_off"
+    "facing=east,lit=false,wall=false": {
+      "model": "bodycamhorror:block/emergency_lamp_off"
+    },
+    "facing=east,lit=false,wall=true": {
+      "model": "bodycamhorror:block/emergency_lamp_off",
+      "x": 90,
+      "y": 270
     }
   }
 }

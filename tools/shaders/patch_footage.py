@@ -25,8 +25,11 @@
 9. Хроматическая аберрация (разъезд красного и голубого) выключена: запрещена правилами стиля.
 11. 1.0: туман на улице (uniform bhFog), даль уходит в почти чёрную муть, луч фонарика в нём виден сильнее.
 10. 0.9: конус фонарика уже и длиннее, с неровным краем и грязным стеклом, пыль в воздухе слабее
-    (свет блоков фонарика в моде ослаблен, луч рисует шейдер). Рядом с горящей аварийной лампой
-    (uniform bhEmergency) тени уходят в тусклый красный.
+    (свет блоков фонарика в моде ослаблен, луч рисует шейдер).
+12. 1.1: аварийные лампы светят настоящим красным светом. Мод передаёт до 8 ближайших горящих ламп
+    (bhLamp0..7: позиция от камеры и яркость; bhLampMin/Max0..7: коробка, куда доходит свет, чтобы он не
+    проходил сквозь стены). У каждой красное пятно ~8 блоков и тусклый ореол в воздухе, видно и издалека.
+    Прежний красный экран рядом с лампой (bhEmergency) убран.
 """
 import re
 import shutil
@@ -94,6 +97,24 @@ FLASHLIGHT_GLSL = r"""
         sceneData += lampColor * haze * (rayLen / 8.0) * 0.003 * bhFlashlight * (1.0 + 5.0 * bhFog);
     }
 }
+// 1.1: аварийные лампы (см. LAMP_FUNC_GLSL): красное пятно на поверхностях и ореол в воздухе.
+{
+    vec3 emLight = vec3(0.0);
+    float emGlow = 0.0;
+    float emDist = length(viewPos);
+    vec3 emDir = viewPos / max(emDist, 1e-4);
+    // Пиксель в координатах от камеры (как позиции ламп): обратный поворот вида.
+    vec3 emPlayer = transpose(mat3(gbufferModelView)) * (viewPos - gbufferModelView[3].xyz);
+    bhEmergencyLamp(bhLamp0, bhLampMin0, bhLampMax0, emPlayer, viewPos, normal, emDist, emDir, emLight, emGlow);
+    bhEmergencyLamp(bhLamp1, bhLampMin1, bhLampMax1, emPlayer, viewPos, normal, emDist, emDir, emLight, emGlow);
+    bhEmergencyLamp(bhLamp2, bhLampMin2, bhLampMax2, emPlayer, viewPos, normal, emDist, emDir, emLight, emGlow);
+    bhEmergencyLamp(bhLamp3, bhLampMin3, bhLampMax3, emPlayer, viewPos, normal, emDist, emDir, emLight, emGlow);
+    bhEmergencyLamp(bhLamp4, bhLampMin4, bhLampMax4, emPlayer, viewPos, normal, emDist, emDir, emLight, emGlow);
+    bhEmergencyLamp(bhLamp5, bhLampMin5, bhLampMax5, emPlayer, viewPos, normal, emDist, emDir, emLight, emGlow);
+    bhEmergencyLamp(bhLamp6, bhLampMin6, bhLampMax6, emPlayer, viewPos, normal, emDist, emDir, emLight, emGlow);
+    bhEmergencyLamp(bhLamp7, bhLampMin7, bhLampMax7, emPlayer, viewPos, normal, emDist, emDir, emLight, emGlow);
+    sceneData += albedo * emLight * 2.6 + BH_EM_COLOR * emGlow * 0.5;
+}
 // 1.0: туман на улице (bhFog 0..1 из мода, только под открытым небом). Даль уходит в почти чёрную
 // серо-костяную муть, видно метров на 18-20; луч фонарика в тумане виден сильнее (см. haze выше).
 if (bhFog > 0.001) {
@@ -124,17 +145,42 @@ FEAR_GLSL = r"""
 """
 
 
-EMERGENCY_GLSL = r"""
-        // BODYCAMHORROR 0.9: аварийный красный. Рядом с горящей аварийной лампой (bhEmergency 0..1) тени и
-        // полутона уходят в тусклый кроваво-красный, светлые места (луч фонарика) остаются почти своего цвета.
-        if (bhEmergency > 0.001) {
-            float lumE = dot(finalData, vec3(0.299, 0.587, 0.114));
-            float shadowE = 1.0 - smoothstep(0.04, 0.55, lumE);
-            vec3 redE = vec3(lumE * 1.8 + 0.022, lumE * 0.32 + 0.002, lumE * 0.28 + 0.002);
-            finalData = mix(finalData, redE, bhEmergency * (0.25 + 0.6 * shadowE));
-            finalData = clamp(finalData, 0.0, 1.0);
+
+
+LAMP_SLOTS = 8
+
+LAMP_FUNC_GLSL = r"""
+// BODYCAMHORROR 1.1: аварийная лампа. lamp.xyz и коробка mn..mx от камеры, lamp.w яркость 0..1.
+// Красный приглушённый, ближе к запёкшейся крови, без неона. Пятно света ~8 блоков, только внутри коробки
+// (куда доходит воздух от лампы), поэтому сквозь стену в соседнюю комнату свет не попадает.
+const vec3 BH_EM_COLOR = vec3(1.0, 0.085, 0.05);
+void bhEmergencyLamp(vec4 lamp, vec3 mn, vec3 mx, vec3 pPlayer, vec3 pView, vec3 n, float pDist, vec3 pDir,
+                     inout vec3 light, inout float glow) {
+    if (lamp.w < 0.001) return;
+    vec3 lv = (gbufferModelView * vec4(lamp.xyz, 1.0)).xyz;
+    float d = distance(pPlayer, lamp.xyz);
+    if (d < 9.0) {
+        vec3 inside = smoothstep(mn - 0.3, mn + 0.02, pPlayer) * smoothstep(mx + 0.3, mx - 0.02, pPlayer);
+        float box = inside.x * inside.y * inside.z;
+        if (box > 0.0) {
+            vec3 L = normalize(lv - pView);
+            float ndl = max(dot(n, L), 0.0) * 0.8 + 0.2;
+            float att = (0.75 / (1.0 + 0.3 * d * d) + 0.25 * (1.0 - d / 9.0)) * smoothstep(9.0, 6.0, d);
+            light += BH_EM_COLOR * att * ndl * box * lamp.w;
         }
+    }
+    // Ореол в воздухе вокруг самой лампы: только если лампа ближе поверхности в этом пикселе (не за стеной).
+    float t = dot(lv, pDir);
+    if (t > 0.0 && t < pDist + 0.3) {
+        float perp2 = max(dot(lv, lv) - t * t, 0.0);
+        glow += lamp.w * (exp(-perp2 * 10.0) * 0.8 + exp(-perp2 * 0.9) * 0.1) / (1.0 + t * 0.06);
+    }
+}
 """
+
+
+def lamp_uniforms() -> str:
+    return "".join(f"uniform vec4 bhLamp{i};\nuniform vec3 bhLampMin{i};\nuniform vec3 bhLampMax{i};\n" for i in range(LAMP_SLOTS))
 
 
 def patch_composite1(text: str) -> str:
@@ -142,14 +188,17 @@ def patch_composite1(text: str) -> str:
     end = text.index("#endif", text.index("sceneData += albedo * f_color", start))
     end = text.index("\n", text.index("//----", end)) + 1
     text = text[:start] + FLASHLIGHT_GLSL.lstrip("\n") + text[end:]
-    return text.replace("uniform int worldTime;", "uniform int worldTime;\nuniform float bhFlashlight;\nuniform float bhFog;", 1)
+    text = text.replace("uniform int worldTime;", "uniform int worldTime;\nuniform float bhFlashlight;\nuniform float bhFog;\n" + lamp_uniforms(), 1)
+    m = re.search(r"(?m)^void main\s*\(", text)
+    assert m, "composite1: no void main"
+    return text[:m.start()] + LAMP_FUNC_GLSL.lstrip("\n") + "\n" + text[m.start():]
 
 
 def patch_final(text: str) -> str:
-    text = text.replace("out vec3 finalData;", "out vec3 finalData;\nuniform float bhFear;\nuniform float bhEmergency;", 1)
+    text = text.replace("out vec3 finalData;", "out vec3 finalData;\nuniform float bhFear;", 1)
     anchor = "        finalData = applyChromaticAberration(texcoord, finalData);\n"
     assert anchor in text
-    return text.replace(anchor, anchor + FEAR_GLSL + EMERGENCY_GLSL, 1)
+    return text.replace(anchor, anchor + FEAR_GLSL, 1)
 
 
 OPTION_OVERRIDES = {
