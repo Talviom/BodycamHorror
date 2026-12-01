@@ -16,7 +16,6 @@ import net.minecraftforge.fml.common.Mod;
 import org.joml.Vector3f;
 import org.joml.Vector4f;
 
-import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -33,8 +32,8 @@ import java.util.Set;
  * одинаково видный и вблизи, и издалека.
  *
  * Шейдер получает до SLOTS ближайших к камере горящих ламп: bhLamp{i} (xyz относительно камеры, w = яркость),
- * bhLampMin{i}/bhLampMax{i} — коробка, куда этот свет вообще может попасть. Коробку считаем здесь заливкой
- * воздуха от лампы (не дальше REACH), поэтому сквозь стену в соседнюю комнату красный не просачивается.
+ * bhLampMin{i}/bhLampMax{i} — коробка, куда этот свет вообще может попасть. Коробку считаем здесь лучами
+ * от лампы по осям до ближайшей стены (не дальше REACH), поэтому сквозь стену в соседнюю комнату красный не просачивается.
  *
  * Лампы ищем раз в 2 секунды по палитрам секций чанков вокруг игрока (быстро пропускает секции без ламп),
  * а горит ли каждая — смотрим каждый тик. Без Oculus класс просто считает числа впустую.
@@ -54,6 +53,7 @@ public final class EmergencyLights {
         float level;
         float flick = 1f;
         int dipTicks;
+        int onTicks;
         double minX, minY, minZ, maxX, maxY, maxZ;
         long boxAt = Long.MIN_VALUE;
 
@@ -129,16 +129,22 @@ public final class EmergencyLights {
             l.light = EmergencyLampBlock.lightPos(l.pos, s);
             boolean wasLit = l.lit;
             l.lit = s.getValue(EmergencyLampBlock.LIT);
-            if (l.lit && !wasLit) l.level = 0f;
-            if (l.lit && boxBudget > 0 && now - l.boxAt > BOX_TICKS) {
+            if (l.lit && !wasLit) {
+                l.level = 0f;
+                l.onTicks = 0;
+            }
+            // boxAt == MIN_VALUE: коробки ещё нет (now - MIN_VALUE переполняется и даёт минус).
+            if (l.lit && boxBudget > 0 && (l.boxAt == Long.MIN_VALUE || now - l.boxAt > BOX_TICKS)) {
                 box(level, l);
                 l.boxAt = now;
                 boxBudget--;
             }
             // Старая лампа разгорается за секунду с запинками, гаснет сразу.
+            // Запинки только первую секунду: иначе яркость застревала около 0.38 и лампа не разгоралась.
             if (l.lit) {
+                l.onTicks++;
                 l.level += (1f - l.level) * 0.09f;
-                if (l.level < 0.85f && RND.nextFloat() < 0.25f) l.level *= 0.55f;
+                if (l.onTicks < 20 && RND.nextFloat() < 0.25f) l.level *= 0.55f;
             } else {
                 l.level = 0f;
             }
@@ -169,38 +175,40 @@ public final class EmergencyLights {
         for (BlockPos p : found) LAMPS.computeIfAbsent(p, Lamp::new);
     }
 
-    /** Заливка воздуха от лампы: куда её свет может дойти. Стены, пол и потолок свет не пропускают. */
+    /**
+     * Коробка, куда доходит свет лампы: от клетки лампы идём по каждой оси, пока не упрёмся в стену (не дальше REACH).
+     * Раньше это была заливка воздуха, но она уходила через двери и лестницы, и коробка накрывала соседние палаты.
+     * По горизонтали смотрим два ряда (ряд лампы и ряд под ним, оба выше дверей) и берём ближнюю стену.
+     */
     private static void box(Level level, Lamp l) {
         BlockPos o = l.pos;
-        int minX = o.getX(), minY = o.getY(), minZ = o.getZ(), maxX = minX, maxY = minY, maxZ = minZ;
-        Set<Long> seen = new HashSet<>();
-        ArrayDeque<BlockPos> queue = new ArrayDeque<>();
-        queue.add(o);
-        seen.add(o.asLong());
-        double reachSq = (REACH + 0.5) * (REACH + 0.5);
-        while (!queue.isEmpty()) {
-            BlockPos p = queue.poll();
-            minX = Math.min(minX, p.getX());
-            minY = Math.min(minY, p.getY());
-            minZ = Math.min(minZ, p.getZ());
-            maxX = Math.max(maxX, p.getX());
-            maxY = Math.max(maxY, p.getY());
-            maxZ = Math.max(maxZ, p.getZ());
-            for (Direction d : Direction.values()) {
-                BlockPos n = p.relative(d);
-                if (!seen.add(n.asLong())) continue;
-                if (Vec3.atCenterOf(n).distanceToSqr(l.light) > reachSq) continue;
-                BlockState s = level.getBlockState(n);
-                if (!s.isAir() && s.canOcclude()) continue;
-                queue.add(n);
-            }
+        int down = ray(level, o, Direction.DOWN, REACH);
+        int up = ray(level, o, Direction.UP, REACH);
+        BlockPos below = o.below();
+        boolean belowOpen = down > 0;
+        int[] h = new int[4];
+        Direction[] dirs = {Direction.WEST, Direction.EAST, Direction.NORTH, Direction.SOUTH};
+        for (int i = 0; i < 4; i++) {
+            h[i] = ray(level, o, dirs[i], REACH);
+            if (belowOpen) h[i] = Math.min(h[i], ray(level, below, dirs[i], REACH));
         }
-        l.minX = minX;
-        l.minY = minY;
-        l.minZ = minZ;
-        l.maxX = maxX + 1;
-        l.maxY = maxY + 1;
-        l.maxZ = maxZ + 1;
+        l.minX = o.getX() - h[0];
+        l.maxX = o.getX() + h[1] + 1;
+        l.minZ = o.getZ() - h[2];
+        l.maxZ = o.getZ() + h[3] + 1;
+        l.minY = o.getY() - down;
+        l.maxY = o.getY() + up + 1;
+    }
+
+    /** Сколько проходимых клеток подряд от start в сторону d (без самой start). */
+    private static int ray(Level level, BlockPos start, Direction d, int max) {
+        BlockPos.MutableBlockPos p = start.mutable();
+        for (int i = 1; i <= max; i++) {
+            p.move(d);
+            BlockState s = level.getBlockState(p);
+            if (!s.isAir() && s.canOcclude()) return i - 1;
+        }
+        return max;
     }
 
     /** Ближайшие к глазам горящие лампы с готовой коробкой. */

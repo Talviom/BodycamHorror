@@ -113,7 +113,7 @@ FLASHLIGHT_GLSL = r"""
     bhEmergencyLamp(bhLamp5, bhLampMin5, bhLampMax5, emPlayer, viewPos, normal, emDist, emDir, emLight, emGlow);
     bhEmergencyLamp(bhLamp6, bhLampMin6, bhLampMax6, emPlayer, viewPos, normal, emDist, emDir, emLight, emGlow);
     bhEmergencyLamp(bhLamp7, bhLampMin7, bhLampMax7, emPlayer, viewPos, normal, emDist, emDir, emLight, emGlow);
-    sceneData += albedo * emLight * 2.6 + BH_EM_COLOR * emGlow * 0.5;
+    sceneData += albedo * emLight * 0.85 + BH_EM_COLOR * emGlow * 0.35;
 }
 // 1.0: туман на улице (bhFog 0..1 из мода, только под открытым небом). Даль уходит в почти чёрную
 // серо-костяную муть, видно метров на 18-20; луч фонарика в тумане виден сильнее (см. haze выше).
@@ -153,7 +153,7 @@ LAMP_FUNC_GLSL = r"""
 // BODYCAMHORROR 1.1: аварийная лампа. lamp.xyz и коробка mn..mx от камеры, lamp.w яркость 0..1.
 // Красный приглушённый, ближе к запёкшейся крови, без неона. Пятно света ~8 блоков, только внутри коробки
 // (куда доходит воздух от лампы), поэтому сквозь стену в соседнюю комнату свет не попадает.
-const vec3 BH_EM_COLOR = vec3(1.0, 0.085, 0.05);
+const vec3 BH_EM_COLOR = vec3(0.9, 0.05, 0.035);
 void bhEmergencyLamp(vec4 lamp, vec3 mn, vec3 mx, vec3 pPlayer, vec3 pView, vec3 n, float pDist, vec3 pDir,
                      inout vec3 light, inout float glow) {
     if (lamp.w < 0.001) return;
@@ -164,8 +164,9 @@ void bhEmergencyLamp(vec4 lamp, vec3 mn, vec3 mx, vec3 pPlayer, vec3 pView, vec3
         float box = inside.x * inside.y * inside.z;
         if (box > 0.0) {
             vec3 L = normalize(lv - pView);
-            float ndl = max(dot(n, L), 0.0) * 0.8 + 0.2;
-            float att = (0.75 / (1.0 + 0.3 * d * d) + 0.25 * (1.0 - d / 9.0)) * smoothstep(9.0, 6.0, d);
+            float ndl = max(dot(n, L), 0.0) * 0.85 + 0.15;
+            // Пятно под лампой, к 6-7 блокам почти тьма: между лампами коридор остаётся тёмным.
+            float att = smoothstep(8.0, 2.0, d) / (1.0 + 0.45 * d * d);
             light += BH_EM_COLOR * att * ndl * box * lamp.w;
         }
     }
