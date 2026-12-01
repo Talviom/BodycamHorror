@@ -278,6 +278,14 @@ def report():
     r_up, _ = bfs([n_out])
     print("  from outside below ward1, direct climb into x12-14 z14-16 feet 5:",
           [n for n in neighbours(node_at(11, 15, 3) or (11, 15, 3))])
+    # loot (stand on the point) and specimen points (stand next to the furniture), from HospitalBuilder.points()
+    tape = [(56, -6, 31), (50, 0, 23), (14, 0, 12), (23, 0, 38), (30, 0, 41), (15, 5, 35), (33, 5, 10), (22, 5, 50)]
+    loot = [(14, 0, 30), (23, 0, 22), (34, 0, 19), (40, 0, 42), (5, 0, 26), (52, 0, 57), (38, 0, 0), (15, 5, 15),
+            (24, 5, 10), (34, 5, 41)]
+    ok_loot = [l for l in loot if any((n[0], n[1]) == (l[0], l[2]) and abs(n[2] - l[1]) <= 1 for n in reach)]
+    ok_tape = [t for t in tape if any(abs(n[0] - t[0]) + abs(n[1] - t[2]) == 1 and abs(n[2] - t[1]) <= 1 for n in reach)]
+    print(f"loot reachable: {len(ok_loot)}/{len(loot)}", [l for l in loot if l not in ok_loot])
+    print(f"specimen reachable: {len(ok_tape)}/{len(tape)}", [t for t in tape if t not in ok_tape])
     print("unknown blocks treated full:", unknown.most_common(15))
     print("climbables:", sorted(climb)[:20])
     return reach

@@ -1290,7 +1290,7 @@ public final class HospitalBuilder {
                 for (int c = from + 5; c <= to - 3; c += 11) {
                     for (int sh : shifts) {
                         int x = alongX ? c + sh : r[0], z = alongX ? r[1] : c + sh;
-                        if (emCeiling(e, x, y, z, false)) break;
+                        if (emAlong(e, x, y, z, alongX)) break;
                     }
                 }
             }
@@ -1306,6 +1306,19 @@ public final class HospitalBuilder {
                 && get(x - (alongX ? 1 : 0), y, z - (alongX ? 0 : 1)).isAir();
         if (!fits && !force) return false;
         set(x, y, z, lamp);
+        return true;
+    }
+
+    /**
+     * Плафон коридора: только вдоль коридора. Иначе рядом с обычной лампой (она занимает соседний блок)
+     * плафон разворачивался поперёк и висел вплотную к ней; теперь в таком месте берётся следующий сдвиг.
+     */
+    private boolean emAlong(BlockState e, int x, int y, int z, boolean alongX) {
+        int ax = alongX ? 1 : 0, az = alongX ? 0 : 1;
+        boolean fits = get(x, y, z).isAir() && !get(x, y + 1, z).isAir()
+                && get(x + ax, y, z + az).isAir() && get(x - ax, y, z - az).isAir();
+        if (!fits) return false;
+        set(x, y, z, EmergencyLampBlock.ceiling(e, alongX));
         return true;
     }
 

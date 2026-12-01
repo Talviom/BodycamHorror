@@ -1,0 +1,66 @@
+# 1.1: аварийные лампы в готовом мире «Больница» с обрушением (make-world.ps1: точка схемы (x, y, z) = (2+x, 120+y, 10+z)).
+# Перед запуском: копия D:\Minecraft\dist\worlds\Bodycam Bolnitsa 1 в run\saves\New World, шейдер FOOTAGE_bh пересобран.
+# Запуск: gradlew runClient -PbhFurniture -PbhShaders -PbhSize=1920x1080 -PbhTest=tools/tests/hospital_lamps.txt
+# Кадры: run/screenshots/c12_*.png. Генератор во флигеле: схема (40, 0, -4) = 42 120 6.
+
+time set midnight
+weather clear
+gamemode adventure Dev
+hud off
+tp Dev 21.5 120 55.5 180 -8
+wait 80
+shot c12_power_on_west_f1
+
+# --- генератор выключен: лампы горят красным ---
+setblock 42 120 6 air
+setblock 42 120 6 bodycamhorror:generator[powered=false]
+wait 60
+execute if block 42 124 6 bodycamhorror:emergency_lamp[lit=true]
+expect passed
+execute if block 21 123 43 bodycamhorror:emergency_lamp[lit=true]
+expect passed
+shot c12_west_f1_far
+tp Dev 21.5 120 45.5 180 -18
+wait 40
+shot c12_west_f1_near
+tp Dev 21.5 120 44.5 180 -70
+wait 30
+shot c12_lamp_closeup
+tp Dev 21.5 125 55.5 180 -8
+wait 40
+shot c12_west_f2_far
+tp Dev 42.5 120 25.5 -90 -8
+wait 40
+shot c12_north_f1_to_collapse
+tp Dev 42.5 125 25.5 -90 -8
+wait 40
+shot c12_north_f2_to_collapse
+tp Dev 39.5 125 25.5 90 12
+wait 40
+shot c12_north_f2_floor_hole
+tp Dev 21.5 125 34.5 180 -5
+wait 40
+shot c12_nw_corner_f2
+tp Dev 8.5 120 25.5 -90 -20
+wait 40
+shot c12_ward1_breach_outside
+tp Dev 42.5 120 55.5 90 -8
+wait 40
+shot c12_south_f1
+tp Dev 46.5 120 57.5 -90 -25
+wait 40
+shot c12_hall_wall
+tp Dev 42.5 120 8.5 180 -35
+wait 40
+shot c12_generator
+tp Dev 16.5 120 42.5 -90 0
+wait 40
+shot c12_ward_behind_wall
+
+# --- генератор снова включён ---
+setblock 42 120 6 air
+setblock 42 120 6 bodycamhorror:generator[powered=true]
+wait 30
+execute if block 42 124 6 bodycamhorror:emergency_lamp[lit=false]
+expect passed
+hud on
