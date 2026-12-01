@@ -42,8 +42,8 @@ import java.util.Random;
  * второй этаж воздух 5..8, крыша y 9, парапет y 10. Морг в полуподвале: пол y -4, стоят на y -3.
  *
  * Корпус 64 x 44 (x 12..76, z 8..52) вокруг двора-колодца (x 26..62, z 22..38). Кольцо коридоров шириной 3 на обоих
- * этажах. Стороны не зеркальные по виду, но все точки матча идут парами при повороте на 180° вокруг (44, 30):
- * (x, z) -> (88 - x, 60 - z). Команда A (запад) в приёмном покое, команда B (восток) на кухне у служебного входа.
+ * этажах. С 1.1 восточная половина корпуса (x 51+) и восток уличного двора обрушены (collapse), во дворе-колодце
+ * яма-логово Жильца (pit). Команда A в тамбуре у хозблока (север), B в аптеке (юг). Пар у точек больше нет.
  *
  * Строится всё, кроме мебели: её ставит пользователь. Особые комнаты подписаны табличками (текст из lang-файлов),
  * точки лута помечены табличками, под целью раунда (12 мест, по 6 на этаж, парами) стоит мебель.
@@ -134,10 +134,13 @@ public final class HospitalBuilder {
         sideYards();
         ruin();
         lamps();
-        emergencyLamps();
         signs(f1, 0);
         signs(f2, 5);
         extraSigns();
+        collapse();
+        pit();
+        breaches();
+        emergencyLamps();
         MapData map = points();
         reconnect();
         Component lobby = LobbyBuilder.build(level, p(-70, 0, 20));
@@ -308,13 +311,13 @@ public final class HospitalBuilder {
         List<Room> r = new ArrayList<>();
         // Западное крыло (сторона A): снаружи
         r.add(new Room("xray", 13, 9, 16, 20, WHITE, 'E', -1, DOOR, true, null));
-        r.add(new Room("admissions", 13, 22, 16, 38, CHECKER, 'E', 26, OPEN, true, "bh.room.spawn_a"));
+        r.add(new Room("admissions", 13, 22, 16, 38, CHECKER, 'E', 26, OPEN, true, null));
         r.add(new Room("storage", 13, 40, 16, 51, LINO_FLOOR, 'E', -1, LOCKED, false, null));
         // Западное крыло: со стороны двора
         r.add(new Room("procedure", 22, 18, 24, 29, WHITE, 'W', -1, DOOR, false, null));
         r.add(new Room("showers", 22, 31, 24, 42, WHITE, 'W', -1, DOOR, false, null));
         // Южное крыло: снаружи (холл отдельно)
-        r.add(new Room("pharmacy", 18, 48, 29, 51, LINO_FLOOR, 'N', -1, DOOR, false, null));
+        r.add(new Room("pharmacy", 18, 48, 29, 51, LINO_FLOOR, 'N', -1, DOOR, false, "bh.room.spawn_b"));
         r.add(new Room("registry", 31, 48, 37, 51, LINO_FLOOR, 'N', -1, DOOR, false, null));
         r.add(new Room("cloakroom", 51, 48, 57, 51, LINO_FLOOR, 'N', -1, DOOR, false, null));
         r.add(new Room("archive", 59, 48, 70, 51, LINO_FLOOR, 'N', -1, DOOR, false, null));
@@ -330,7 +333,7 @@ public final class HospitalBuilder {
         // Северное крыло: снаружи
         r.add(new Room("isolation", 18, 9, 29, 12, WHITE, 'S', -1, DOOR, false, null));
         r.add(new Room("sanitary", 31, 9, 37, 12, WHITE, 'S', -1, DOOR, true, null));
-        r.add(new Room("vestibule_n", 39, 9, 49, 12, CHECKER, 'S', -1, NONE, true, null));
+        r.add(new Room("vestibule_n", 39, 9, 49, 12, CHECKER, 'S', -1, NONE, true, "bh.room.spawn_a"));
         r.add(new Room("nurses", 51, 9, 57, 12, LINO_FLOOR, 'S', -1, DOOR, false, null));
         r.add(new Room("security", 59, 9, 70, 12, LINO_FLOOR, 'S', -1, DOOR, true, null));
         // Северное крыло: со стороны двора
@@ -945,6 +948,300 @@ public final class HospitalBuilder {
         return false;
     }
 
+    // ---------- обрушение восточной половины (1.1, чертёж согласован 01.12.2026) ----------
+
+    /** Рваная граница обвала по z: всё восточнее неё в корпусе засыпано. Холл (x 39..49, стена x 50) цел. */
+    private static final int[] FRONT_WOB = {0, 1, 2, 1, 0, 0, 1, 3, 2, 1, 0, 1, 1, 2, 0, 0, 1, 2, 3, 2, 1, 0, 0, 1, 2, 1, 1, 0, 2, 3,
+            1, 0, 0, 1, 2, 1, 0, 1, 2, 2, 1, 0, 1, 2, 1, 0};
+    /** Насколько далеко завал высыпался в двор-колодец (от стены x 62 на запад), по z 22..38. */
+    private static final int[] SPILL = {2, 3, 4, 4, 5, 3, 2, 2, 3, 4, 5, 4, 3, 2, 3, 4, 2};
+    private static final int[] YARD_WOB = {0, 1, 2, 2, 1, 0, 1, 3, 2, 1, 0, 0, 1, 2};
+    /** Обрывки стен, что ещё стоят в завале (выше обломков, но тоже недоступны). */
+    private static final int[][] STUBS = {{76, 8, 76, 19}, {76, 34, 76, 40}, {58, 52, 65, 52}, {60, 8, 67, 8}, {63, 21, 63, 25}, {71, 30, 71, 36}};
+
+    private static int front(int z) {
+        return 51 + FRONT_WOB[Math.floorMod(z - 8, FRONT_WOB.length)];
+    }
+
+    /**
+     * Восточная половина корпуса рухнула: крыша и перекрытия лежат горами обломков, кое-где торчат куски стен.
+     * Невидимых стен нет: гора у края всегда выше досягаемого (от пола второго этажа ступень не меньше трёх),
+     * поэтому залезть некуда. Восточная часть уличного двора тоже засыпана до забора: обойти по улице нельзя.
+     * Двор-колодец играбелен целиком, завал лишь немного высыпался в его восточный край.
+     */
+    private void collapse() {
+        // Корпус
+        for (int x = 12; x <= 76; x++) {
+            for (int z = 8; z <= 52; z++) {
+                boolean court = x >= 26 && x <= 62 && z >= 22 && z <= 38;
+                if (court || x < front(z)) continue;
+                int d = x - front(z);
+                int h = d <= 1 ? 8 + rnd.nextInt(2) : 4 + rnd.nextInt(3) + (int) Math.round(2.5 + 2.5 * Math.sin(x * 0.45 + z * 0.3));
+                rubbleColumn(x, z, h, 12);
+            }
+        }
+        for (int[] s : STUBS) {
+            for (int x = s[0]; x <= s[2]; x++) {
+                for (int z = s[1]; z <= s[3]; z++) {
+                    int top = 6 + rnd.nextInt(4);
+                    for (int y = 0; y <= top; y++) set(x, y, z, y == 4 || y == 9 ? FACADE_BAND : rnd.nextInt(6) == 0 ? PLASTER_OLD : FACADE);
+                    if (rnd.nextInt(3) == 0) setC(x, top + 1, z, BARS);   // торчит арматура
+                }
+            }
+        }
+        // Высыпалось в двор-колодец: сначала россыпь в один блок, за ней сразу гора не ниже четырёх.
+        for (int z = 22; z <= 38; z++) {
+            int reach = 62 - SPILL[z - 22];
+            for (int x = reach; x <= 62; x++) {
+                int h = x == reach ? 1 : 4 + rnd.nextInt(3) + (x - reach);
+                if (h == 1) {
+                    set(x, 0, z, rnd.nextBoolean() ? rubblePiece() : rubbleBlock());
+                } else {
+                    rubbleColumn(x, z, Math.min(h, 9), 12);
+                }
+            }
+        }
+        // Уличный двор на востоке: север (за хозблоком), полоса вдоль корпуса, юг (за будкой). До самого забора.
+        for (int x = 1; x <= 87; x++) {
+            for (int z = -7; z <= 61; z++) {
+                if (x >= 12 && x <= 76 && z >= 8 && z <= 52) continue;
+                int lim = z < 8 ? 58 + YARD_WOB[Math.floorMod(z + 7, YARD_WOB.length)]
+                        : z > 52 ? 57 + YARD_WOB[Math.floorMod(z * 3, YARD_WOB.length)] : 77;
+                if (x < lim) continue;
+                int d = Math.min(x - lim, z < 8 ? 8 - z : z > 52 ? z - 52 : 99);
+                if (x == lim) {
+                    for (int y = 0; y <= 16; y++) set(x, y, z, AIR);
+                    if (rnd.nextInt(3) != 0) set(x, 0, z, rnd.nextBoolean() ? rubblePiece() : rubbleBlock());
+                    continue;
+                }
+                int h = 4 + rnd.nextInt(2) + Math.min(4, d / 2) + (rnd.nextInt(4) == 0 ? 1 : 0);
+                rubbleColumn(x, z, h, 16);
+            }
+        }
+    }
+
+    /** Столб обломков высотой h (заполнено y 0..h-1), сверху кусок плиты или арматура, выше воздух до clearTop. */
+    private void rubbleColumn(int x, int z, int h, int clearTop) {
+        for (int y = 0; y <= clearTop; y++) set(x, y, z, AIR);
+        for (int y = 0; y < h; y++) set(x, y, z, rubbleBlock());
+        int r = rnd.nextInt(100);
+        if (r < 30) set(x, h, z, rubblePiece());
+        else if (r < 34) setC(x, h, z, BARS);
+        else if (r < 36) set(x, h, z, Blocks.COBWEB.defaultBlockState());
+    }
+
+    /** Обломок здания: бетон перекрытий, кирпич, побелка, панель стен, гравий. */
+    private BlockState rubbleBlock() {
+        int r = rnd.nextInt(100);
+        if (r < 18) return Blocks.COBBLESTONE.defaultBlockState();
+        if (r < 30) return Blocks.ANDESITE.defaultBlockState();
+        if (r < 40) return Blocks.GRAVEL.defaultBlockState();
+        if (r < 50) return ROOF;
+        if (r < 58) return PLASTER;
+        if (r < 64) return PLASTER_OLD;
+        if (r < 70) return PANEL;
+        if (r < 76) return Blocks.CRACKED_STONE_BRICKS.defaultBlockState();
+        if (r < 82) return Blocks.TUFF.defaultBlockState();
+        if (r < 87) return Blocks.MOSSY_COBBLESTONE.defaultBlockState();
+        if (r < 92) return FACADE_BAND;
+        if (r < 96) return Blocks.COARSE_DIRT.defaultBlockState();
+        return LINO;
+    }
+
+    /** Кусок плиты, лежит криво: полублок или ступенька в случайную сторону. */
+    private BlockState rubblePiece() {
+        Direction dir = Direction.from2DDataValue(rnd.nextInt(4));
+        return switch (rnd.nextInt(6)) {
+            case 0 -> Blocks.COBBLESTONE_SLAB.defaultBlockState();
+            case 1 -> Blocks.ANDESITE_SLAB.defaultBlockState();
+            case 2 -> Blocks.SMOOTH_STONE_SLAB.defaultBlockState();
+            case 3 -> Blocks.STONE_BRICK_STAIRS.defaultBlockState().setValue(StairBlock.FACING, dir);
+            case 4 -> Blocks.COBBLESTONE_STAIRS.defaultBlockState().setValue(StairBlock.FACING, dir);
+            default -> Blocks.ANDESITE_STAIRS.defaultBlockState().setValue(StairBlock.FACING, dir);
+        };
+    }
+
+    // ---------- яма-логово Жильца ----------
+
+    static final int PIT_X = 55, PIT_Z = 30;
+    /** Дно ямы: блок пола на y -7, Жилец стоит на y -6 (на 6 ниже двора). */
+    static final int PIT_FLOOR = -7;
+    /** Осыпь, единственный выход: шаги по 1 блоку на северо-запад, ширина 2 (x, z и x, z+1). */
+    private static final int[][] SLOPE = {{53, 29}, {52, 28}, {51, 27}, {50, 26}, {49, 25}};
+
+    private static double pitRadius(double angle) {
+        return 3.9 + 0.8 * Math.sin(3 * angle + 0.7) + 0.5 * Math.sin(5 * angle + 2.0);
+    }
+
+    private static boolean inPit(int x, int z) {
+        double dx = x - (PIT_X + 0.0), dz = z - (PIT_Z + 0.5);
+        return Math.hypot(dx, dz) <= pitRadius(Math.atan2(dz, dx));
+    }
+
+    /**
+     * Яма в дворе-колодце под обвалом, ~7 x 7, глубина 6. Не коробка: рваный край по кругу с выступами,
+     * стенки из земли, гравия, камня и обломков, из стенок торчат трубы, по краю битый асфальт и куски плит,
+     * местами уступ в один блок у стены. Наверх только по осыпи на северо-запад, к двери служебной лестницы.
+     */
+    private void pit() {
+        BlockState pipe = Blocks.POLISHED_BASALT.defaultBlockState();
+        for (int x = PIT_X - 6; x <= PIT_X + 6; x++) {
+            for (int z = PIT_Z - 6; z <= PIT_Z + 7; z++) {
+                if (!inPit(x, z)) continue;
+                double dx = x - (PIT_X + 0.0), dz = z - (PIT_Z + 0.5);
+                double k = Math.hypot(dx, dz) / pitRadius(Math.atan2(dz, dx));
+                int floor = PIT_FLOOR + (k > 0.78 && rnd.nextInt(2) == 0 ? 1 : 0);   // уступ у стены
+                for (int y = PIT_FLOOR - 2; y < floor; y++) set(x, y, z, STONE);
+                set(x, floor, z, pitFloor());
+                for (int y = floor + 1; y <= 12; y++) set(x, y, z, AIR);
+                if (rnd.nextInt(9) == 0) set(x, floor + 1, z, rubblePiece());
+                else if (rnd.nextInt(14) == 0) set(x, floor + 1, z, Blocks.BONE_BLOCK.defaultBlockState());
+            }
+        }
+        // Стенки: всё, что граничит с ямой, перекрашено в землю и обломки; по краю наверху битый асфальт.
+        for (int x = PIT_X - 7; x <= PIT_X + 7; x++) {
+            for (int z = PIT_Z - 7; z <= PIT_Z + 8; z++) {
+                if (inPit(x, z)) continue;
+                boolean edge = false, near = false;
+                for (int ox = -2; ox <= 2; ox++) {
+                    for (int oz = -2; oz <= 2; oz++) {
+                        if (!inPit(x + ox, z + oz)) continue;
+                        if (Math.abs(ox) + Math.abs(oz) == 1) edge = true;
+                        near = true;
+                    }
+                }
+                if (edge) {
+                    for (int y = PIT_FLOOR; y <= -2; y++) set(x, y, z, pitWall());
+                    if (rnd.nextInt(7) == 0) {
+                        // Труба торчит из стенки над головой.
+                        int y = -3 - rnd.nextInt(2);
+                        set(x, y, z, pipe.setValue(RotatedPillarBlock.AXIS, rnd.nextBoolean() ? Direction.Axis.X : Direction.Axis.Z));
+                    }
+                }
+                if (near && get(x, 0, z).isAir() && get(x, -1, z).getBlock() != Blocks.AIR) {
+                    int r = rnd.nextInt(10);
+                    if (r < 4) set(x, -1, z, asphalt());
+                    else if (r < 6) set(x, 0, z, rubblePiece());
+                }
+            }
+        }
+        // Осыпь: ступени по 1 блоку из обломков, траншея в земле над ними.
+        for (int i = 0; i < SLOPE.length; i++) {
+            int top = PIT_FLOOR + 1 + i;           // верх ступени: -6, -5, ... -2
+            for (int dz = 0; dz <= 1; dz++) {
+                int x = SLOPE[i][0], z = SLOPE[i][1] + dz;
+                for (int y = PIT_FLOOR - 1; y <= top; y++) set(x, y, z, y == top ? slopeTop() : pitWall());
+                for (int y = top + 1; y <= 3; y++) set(x, y, z, AIR);
+                // Бока траншеи, если это не яма и не сама осыпь: стенка из земли.
+                for (Direction d : Direction.Plane.HORIZONTAL) {
+                    int nx = x + d.getStepX(), nz = z + d.getStepZ();
+                    if (inPit(nx, nz) || onSlope(nx, nz)) continue;
+                    for (int y = PIT_FLOOR; y <= -2; y++) if (get(nx, y, nz).isAir()) set(nx, y, nz, pitWall());
+                }
+            }
+        }
+        set(PIT_X - 1, PIT_FLOOR, PIT_Z, BLOOD);
+        set(PIT_X + 1, PIT_FLOOR, PIT_Z + 1, BLOOD);
+        set(PIT_X + 2, PIT_FLOOR + 1, PIT_Z - 2, Blocks.COBWEB.defaultBlockState());
+    }
+
+    private static boolean onSlope(int x, int z) {
+        for (int[] s : SLOPE) if (s[0] == x && (s[1] == z || s[1] + 1 == z)) return true;
+        return false;
+    }
+
+    private BlockState pitFloor() {
+        int r = rnd.nextInt(100);
+        if (r < 30) return Blocks.MUD.defaultBlockState();
+        if (r < 55) return Blocks.COARSE_DIRT.defaultBlockState();
+        if (r < 70) return Blocks.SOUL_SOIL.defaultBlockState();
+        if (r < 85) return GRAVEL;
+        return Blocks.PACKED_MUD.defaultBlockState();
+    }
+
+    private BlockState pitWall() {
+        int r = rnd.nextInt(100);
+        if (r < 30) return Blocks.DIRT.defaultBlockState();
+        if (r < 48) return Blocks.COARSE_DIRT.defaultBlockState();
+        if (r < 58) return Blocks.ROOTED_DIRT.defaultBlockState();
+        if (r < 70) return GRAVEL;
+        if (r < 80) return STONE;
+        if (r < 88) return Blocks.COBBLESTONE.defaultBlockState();
+        if (r < 94) return Blocks.TUFF.defaultBlockState();
+        return Blocks.PACKED_MUD.defaultBlockState();
+    }
+
+    private BlockState slopeTop() {
+        int r = rnd.nextInt(4);
+        return r == 0 ? GRAVEL : r == 1 ? Blocks.COBBLESTONE.defaultBlockState() : r == 2 ? Blocks.COARSE_DIRT.defaultBlockState() : Blocks.ANDESITE.defaultBlockState();
+    }
+
+    /** Битый асфальт у края ямы. */
+    private BlockState asphalt() {
+        int r = rnd.nextInt(3);
+        return r == 0 ? Blocks.BLACKSTONE.defaultBlockState() : r == 1 ? Blocks.POLISHED_BLACKSTONE.defaultBlockState() : Blocks.CRACKED_POLISHED_BLACKSTONE_BRICKS.defaultBlockState();
+    }
+
+    // ---------- проломы, сломанные углы, дыры в полу ----------
+
+    /**
+     * Ветхость здания: проломы наружу и во двор по 3-5 блоков, стена между комнатой и коридором местами исчезла,
+     * два угла обвалены. Всё проходимо. Пролом второго этажа наружу ведёт только вниз (как спуски): под ним куча
+     * обломков ступенями по 2 блока.
+     */
+    private void breaches() {
+        // Первый этаж: {x0, z0, x1, z1, верх}.
+        int[][] f1 = {
+                {12, 28, 12, 32, 2},    // у скорой: широкая дыра вместо прежнего незаметного выхода
+                {39, 8, 41, 8, 2},      // тамбур -> северный двор (выход A)
+                {21, 52, 24, 52, 2},    // аптека -> передний двор (выход B)
+                {25, 33, 25, 35, 2},    // душевые -> двор-колодец
+                {32, 21, 34, 21, 2},    // лаборатория -> двор-колодец
+                {26, 17, 29, 17, 3},    // лаборатория открыта в коридор
+                {26, 43, 37, 43, 3},    // стены перевязочной и коридора нет совсем
+                {17, 44, 17, 46, 2}};   // кладовая -> западный коридор
+        for (int[] b : f1) hole(b[0], b[1], b[2], b[3], 0, b[4]);
+        // Второй этаж.
+        hole(12, 14, 12, 16, 5, 7);     // палата 1 -> наружу (вниз по куче)
+        hole(33, 17, 36, 17, 5, 8);     // палата 13 открыта в коридор
+        hole(20, 13, 21, 13, 5, 7);     // реанимация -> коридор
+        // Куча под проломом палаты 1: верх y 2 у стены, дальше россыпь; от земли наверх не забраться (ступень 2).
+        for (int z = 14; z <= 16; z++) {
+            fill(11, 0, z, 11, 2, z, Blocks.COBBLESTONE.defaultBlockState());
+            set(11, 2, z, rubbleBlock());
+            set(10, 0, z, rubblePiece());
+        }
+        // Обрушенный северо-западный угол корпуса: оба этажа, по краю обломки в один блок.
+        for (int[] c : new int[][]{{12, 8}, {13, 8}, {14, 8}, {12, 9}, {13, 9}, {12, 10}}) {
+            for (int y = 0; y <= 10; y++) set(c[0], y, c[1], AIR);
+            set(c[0], -1, c[1], GRAVEL);
+        }
+        set(13, 4, 10, AIR);
+        set(14, 4, 9, AIR);
+        set(12, 0, 8, rubblePiece());
+        set(13, 0, 9, rubbleBlock());
+        set(14, 0, 10, rubblePiece());
+        // Сломанный угол на повороте коридора (юго-запад, у душевых и перевязочной).
+        for (int[] c : new int[][]{{21, 43}, {21, 42}, {22, 43}, {21, 41}}) for (int y = 0; y <= 3; y++) set(c[0], y, c[1], AIR);
+        set(21, 4, 43, AIR);
+        set(21, 0, 42, rubblePiece());
+        set(22, 0, 43, rubblePiece());
+        // Пролом в полу второго этажа в северном коридоре, под ним куча.
+        fill(29, 4, 14, 31, 4, 15, AIR);
+        set(30, 4, 14, Blocks.COBBLESTONE.defaultBlockState());
+        set(29, 0, 14, GRAVEL);
+        set(30, 0, 15, rubblePiece());
+        set(31, 0, 14, rubblePiece());
+        setC(28, 4, 15, BARS);
+    }
+
+    /** Пролом в стене: воздух в прямоугольнике от y0 до y1, на полу у краёв пара обломков. */
+    private void hole(int x0, int z0, int x1, int z1, int y0, int y1) {
+        fill(x0, y0, z0, x1, y1, z1, AIR);
+        if (rnd.nextBoolean()) set(x0, y0, z0, rubblePiece());
+        if (rnd.nextBoolean()) set(x1, y0, z1, rubblePiece());
+    }
+
     // ---------- свет ----------
 
     /** Лампы под потолком: коридоры, спавны, холл. Пары при повороте на 180°, как точки лута. */
@@ -1014,19 +1311,18 @@ public final class HospitalBuilder {
         wallSign(46, 2, 41, Direction.WEST, "bh.room.shaft", null, null);
         wallSign(41, 2, -5, Direction.SOUTH, "bh.room.boiler", null, "bh.room.generator");
         wallSign(45, 2, -5, Direction.SOUTH, "bh.room.outbuilding", null, null);
-        wallSign(45, 2, 3, Direction.NORTH, "bh.room.morgue", "bh.room.morgue.2", "bh.room.tenant");
+        wallSign(45, 2, 3, Direction.NORTH, "bh.room.morgue", "bh.room.morgue.2", null);
         wallSign(53, 1, 56, Direction.SOUTH, "bh.room.booth", null, null);
         wallSign(44, 2, 5, Direction.SOUTH, "bh.room.passage", null, null);
         wallSign(18, 2, 40, Direction.EAST, "bh.room.breaker_a", null, null);
-        wallSign(70, 2, 20, Direction.WEST, "bh.room.breaker_b", null, null);
+        wallSign(32, 2, 14, Direction.SOUTH, "bh.room.breaker_b", null, null);
         wallSign(44, 7, 51, Direction.NORTH, "bh.room.descent", "bh.room.descent_canopy", null);
         wallSign(44, 7, 9, Direction.SOUTH, "bh.room.descent", "bh.room.descent_roof", null);
         standingSign(23, 5, 25, 8, "bh.room.hole", null);
-        standingSign(CX - 23, 5, CZ - 25, 0, "bh.room.hole", null);
-        standingSign(2, 0, 28, 4, "bh.room.exit_a", null);
-        standingSign(CX - 2, 0, 32, 12, "bh.room.exit_b", null);
+        standingSign(32, 5, 16, 0, "bh.room.hole", null);
+        standingSign(22, 0, -5, 0, "bh.room.exit_a", null);
+        standingSign(46, 0, 59, 8, "bh.room.exit_b", null);
         standingSign(9, 0, 30, 4, "bh.room.ambulance", null);
-        standingSign(78, 0, 26, 12, "bh.room.ramp", null);
     }
 
     private void wallSign(int x, int y, int z, Direction facing, String key1, String key2, String key3) {
@@ -1063,7 +1359,7 @@ public final class HospitalBuilder {
     private MapData points() {
         BlockState breaker = ModBlocks.BREAKER.get().defaultBlockState();
         set(18, 1, 41, breaker.setValue(PowerSwitchBlock.FACING, Direction.EAST));
-        set(CX - 18, 1, CZ - 41, breaker.setValue(PowerSwitchBlock.FACING, Direction.WEST));
+        set(33, 1, 14, breaker.setValue(PowerSwitchBlock.FACING, Direction.SOUTH));
         set(40, 0, -4, ModBlocks.GENERATOR.get().defaultBlockState());
 
         MapData map = MapData.get(level);
@@ -1071,57 +1367,49 @@ public final class HospitalBuilder {
         map.spawns(BhTeam.BRAVO).clear();
         map.lootPoints().clear();
         map.tapePoints().clear();
-        for (int z : new int[]{26, 30, 34}) {
-            for (int x : new int[]{14, 15}) {
-                map.spawns(BhTeam.ALPHA).add(p(x, 0, z));
-                map.spawns(BhTeam.BRAVO).add(p(CX - x, 0, CZ - z));
-            }
-        }
-        // Пары лута: точка A и её отражение у B. На каждой точке табличка «Лут, пара N» (убрать после декора).
+        // С 1.1 (обрушение) A в тамбуре у хозблока (север), B в аптеке (юг). Путь между ними 55-65 блоков.
+        for (int[] s : new int[][]{{40, 10}, {42, 11}, {44, 10}, {46, 11}, {48, 10}, {44, 12}}) map.spawns(BhTeam.ALPHA).add(p(s[0], 0, s[1]));
+        for (int[] s : new int[][]{{19, 49}, {21, 50}, {23, 49}, {25, 50}, {27, 49}, {23, 51}}) map.spawns(BhTeam.BRAVO).add(p(s[0], 0, s[1]));
+        // Лут: 10 точек без пар (честность сторон не нужна, стороны меняются). Табличка «Лут N» убирается после декора.
         int[][] loot = {
-                {15, 0, 15}, {23, 0, 27}, {24, 0, 50}, {5, 2, 30}, {34, 0, 50},
-                {24, 5, 50}, {56, 5, 50}, {52, 0, 57}, {15, 5, 26}, {24, 0, 10}
+                {14, 0, 30}, {23, 0, 22}, {34, 0, 19}, {40, 0, 42}, {5, 2, 30},
+                {52, 0, 57}, {38, 0, 0}, {15, 5, 15}, {24, 5, 10}, {34, 5, 41}
         };
         for (int i = 0; i < loot.length; i++) {
             int[] l = loot[i];
             map.lootPoints().add(p(l[0], l[1], l[2]));
-            map.lootPoints().add(p(CX - l[0], l[1], CZ - l[2]));
             set(l[0], l[1], l[2], AIR);
-            set(CX - l[0], l[1], CZ - l[2], AIR);
-            standingSign(l[0], l[1], l[2], 0, "bh.room.loot", i + 1);
-            standingSign(CX - l[0], l[1], CZ - l[2], 8, "bh.room.loot", i + 1);
+            standingSign(l[0], l[1], l[2], 0, "bh.room.loot_n", i + 1);
         }
-        map.setPairedLoot(true);
+        map.setPairedLoot(false);
 
-        BlockPos alphaExit = p(2, 0, 30);
-        BlockPos bravoExit = p(CX - 2, 0, 30);
+        BlockPos alphaExit = p(20, 0, -5);
+        BlockPos bravoExit = p(44, 0, 59);
         BlockState marker = ModBlocks.EXIT_MARKER.get().defaultBlockState();
         level.setBlock(alphaExit, marker, 3);
         level.setBlock(bravoExit, marker, 3);
         map.setExit(BhTeam.ALPHA, alphaExit);
         map.setExit(BhTeam.BRAVO, bravoExit);
 
-        // Цель раунда (кассета, с 0.9.8 колба «ОБРАЗЕЦ №7»): 12 мест, по 6 на этаж, тремя парами на этаж.
-        // Вторая точка пары повёрнута на 180° вокруг (44, 30), как лут, поэтому путь от своего выхода до точки
-        // у обеих команд одинаковый. Под колбой мебель из Macaw's (без мода бочка), колба встаёт на неё сверху.
-        // В узких коридорах точек нет. Если пользователь расставит свою мебель, точки ставятся заново: /bh tape clear, add.
+        // Цель раунда (колба «ОБРАЗЕЦ №7»): 8 мест без пар, 5 на первом этаже (две у ямы Жильца, одна на её дне),
+        // 3 на втором. Под колбой мебель из Macaw's (без мода бочка) или камень обвала, колба встаёт сверху.
+        // Если пользователь расставит свою мебель, точки ставятся заново: /bh tape clear, add.
         Object[][] goal = {
-                {20, 0, 11, "mcwfurnitures:dark_oak_double_drawer"},  // изолятор <-> архив
-                {32, 0, 50, "mcwfurnitures:dark_oak_desk"},           // регистратура <-> сестринская
-                {29, 0, 20, "mcwfurnitures:spruce_counter"},          // лаборатория <-> бельевая
-                {15, 5, 11, "mcwfurnitures:spruce_drawer"},           // палата 1 <-> палата 11
-                {30, 5, 49, "mcwfurnitures:dark_oak_counter"},        // пост медсестры <-> стерилизационная
-                {33, 5, 19, "mcwfurnitures:spruce_drawer"}};          // палата 13 <-> палата 7
+                {56, -6, 31, "minecraft:mossy_cobblestone"},          // дно ямы, логово
+                {50, 0, 23, "minecraft:cracked_stone_bricks"},        // край ямы во дворе-колодце
+                {14, 0, 12, "mcwfurnitures:dark_oak_double_drawer"},  // рентген-кабинет
+                {23, 0, 38, "mcwfurnitures:spruce_counter"},          // душевые
+                {30, 0, 41, "mcwfurnitures:dark_oak_desk"},           // перевязочная
+                {15, 5, 35, "mcwfurnitures:spruce_drawer"},           // палата 3
+                {33, 5, 10, "mcwfurnitures:dark_oak_counter"},        // предоперационная
+                {22, 5, 50, "mcwfurnitures:spruce_drawer"}};          // ординаторская
         for (Object[] g : goal) {
             int x = (int) g[0], y = (int) g[1], z = (int) g[2];
-            BlockState f = furniture((String) g[3]);
-            for (int[] t : new int[][]{{x, z}, {CX - x, CZ - z}}) {
-                set(t[0], y + 1, t[1], AIR);
-                set(t[0], y, t[1], f);
-                map.tapePoints().add(p(t[0], y, t[1]));
-            }
+            set(x, y + 1, z, AIR);
+            set(x, y, z, furniture((String) g[3]));
+            map.tapePoints().add(p(x, y, z));
         }
-        map.setTenantHome(p(53, -3, -3));
+        map.setTenantHome(p(PIT_X, PIT_FLOOR + 1, PIT_Z));
         map.setDirty();
         return map;
     }
