@@ -1,0 +1,56 @@
+# 1.1: аварийные лампы в два блока на потолке и стене, красный свет рисует шейдер (client/EmergencyLights).
+# Запуск: gradlew runClient -PbhShaders -PbhSize=1920x1080 -PbhTest=tools/tests/emergency.txt
+# Перед запуском пересобрать шейдер: python tools/shaders/patch_footage.py <FOOTAGE_1.0.zip> <shaderpacks>.
+# «bh arena build hospital» в 2000 120 2000: точка схемы (x, y, z) = (2002+x, 120+y, 2010+z).
+# Генератор во флигеле: схема (40, 0, -4) = 2042 120 2006. Западный коридор: x 19 = 2021.
+# Кадры: run/screenshots/em11_*.png. Смотреть: красный одинаково виден вблизи и издалека, весь экран не краснеет,
+# за стеной коридора (в палатах) красного нет. Результат: [bh-test] DONE failures=0.
+
+bh stop
+bh bot remove all
+bh tenant remove
+execute positioned 2000 120 2000 run bh arena build hospital
+expect Hospital built
+time set midnight
+weather clear
+gamerule doDaylightCycle false
+gamemode adventure Dev
+wait 60
+
+# --- генератор работает: аварийные лампы тёмные ---
+tp Dev 2021.5 120 2054.5 180 -8
+hud off
+wait 40
+shot em11_corridor_power_on
+
+# --- генератор выключен: лампы разгораются красным ---
+setblock 2042 120 2006 air
+setblock 2042 120 2006 bodycamhorror:generator[powered=false]
+wait 60
+execute if block 2042 124 2006 bodycamhorror:emergency_lamp[lit=true]
+expect passed
+# Издалека: три лампы западного коридора уходят вдаль.
+shot em11_corridor_far
+# Вблизи: под лампой, экран не должен краснеть целиком.
+tp Dev 2021.5 120 2035.5 180 -15
+wait 40
+shot em11_corridor_near
+tp Dev 2021.5 120 2033.5 180 -60
+wait 30
+shot em11_lamp_closeup
+# Холл в два этажа: две лампы на восточной стене.
+tp Dev 2041.5 120 2050.5 -90 -12
+wait 40
+shot em11_hall_wall
+# Палата за стеной коридора: красного там быть не должно.
+tp Dev 2016.5 120 2031.5 90 0
+wait 40
+shot em11_ward_behind_wall
+
+# --- генератор снова включён: лампы гаснут ---
+setblock 2042 120 2006 air
+setblock 2042 120 2006 bodycamhorror:generator[powered=true]
+wait 30
+execute if block 2042 124 2006 bodycamhorror:emergency_lamp[lit=false]
+expect passed
+hud on

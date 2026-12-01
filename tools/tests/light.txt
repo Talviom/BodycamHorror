@@ -1,8 +1,8 @@
 # 0.9 фонарик и свет: батарейка 75 с, самозаряд только до 15 % за 50 с, слабый свет блоков,
-# аварийные лампы «Комплекса» (тёмные при генераторе, тускло-красные без него), конус и красный в шейдере.
+# аварийные лампы «Комплекса» (тёмные при генераторе, красные без него), конус и красный свет ламп в шейдере.
 # Запуск: gradlew runClient -PbhShaders -PbhTest=tools/tests/light.txt
 # «bh arena build facility» в 2000 120 2000: угол здания 2002 120 2002, генератор 2026 115 2018,
-# аварийные лампы: подвал 2026 118 2018, пол зала 2026 120 2018, галерея 2031 129 2010.
+# аварийные лампы: подвал 2026 118 2018, галерея 2031 129 2010; 1.1: лампа зала теперь под потолком над 2026 120 2018.
 # Кадры: run/screenshots/09l_*.png. Результат: [bh-test] DONE failures=0.
 
 bh stop
@@ -15,11 +15,11 @@ gamemode adventure Dev
 wait 40
 
 # --- аварийные лампы стоят и тёмные, пока работает генератор ---
-execute if block 2026 118 2018 bodycamhorror:emergency_lamp[lit=false,floor=false]
+execute if block 2026 118 2018 bodycamhorror:emergency_lamp[lit=false,wall=false]
 expect passed
-execute if block 2026 120 2018 bodycamhorror:emergency_lamp[lit=false,floor=true]
+execute if block 2026 120 2018 air
 expect passed
-execute if block 2031 129 2010 bodycamhorror:emergency_lamp[lit=false,floor=false]
+execute if block 2031 129 2010 bodycamhorror:emergency_lamp[lit=false,wall=false]
 expect passed
 
 # --- матч: фонарик, батарейка ---
@@ -42,8 +42,6 @@ setblock 2026 115 2018 air
 setblock 2026 115 2018 bodycamhorror:generator[powered=false]
 wait 30
 execute if block 2026 118 2018 bodycamhorror:emergency_lamp[lit=true]
-expect passed
-execute if block 2026 120 2018 bodycamhorror:emergency_lamp[lit=true]
 expect passed
 execute if block 2031 129 2010 bodycamhorror:emergency_lamp[lit=true]
 expect passed
@@ -81,7 +79,7 @@ expect bat=7
 setblock 2026 115 2018 air
 setblock 2026 115 2018 bodycamhorror:generator[powered=true]
 wait 30
-execute if block 2026 120 2018 bodycamhorror:emergency_lamp[lit=false]
+execute if block 2026 118 2018 bodycamhorror:emergency_lamp[lit=false]
 expect passed
 
 # --- батарейка садится до нуля (ещё ~60 с) ---

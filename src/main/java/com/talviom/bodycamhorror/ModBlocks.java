@@ -28,10 +28,11 @@ public final class ModBlocks {
     public static final RegistryObject<Block> GENERATOR = BLOCKS.register("generator", () -> new PowerSwitchBlock(
             BlockBehaviour.Properties.of().mapColor(MapColor.METAL).strength(3.0f).sound(SoundType.METAL).noLootTable().noOcclusion(), true));
 
-    /** 0.9: аварийная лампа, тускло-красная при выключенном генераторе, неразбиваемая (см. EmergencyLampBlock). */
+    /** Аварийная лампа: горит красным при выключенном генераторе, неразбиваемая (см. EmergencyLampBlock).
+     *  1.1: свет блока только 3, сам красный свет рисует шейдер, иначе вокруг лампы было белое пятно. */
     public static final RegistryObject<Block> EMERGENCY_LAMP = BLOCKS.register("emergency_lamp", () -> new com.talviom.bodycamhorror.sabotage.EmergencyLampBlock(
             BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_RED).strength(-1f, 3600000f).sound(SoundType.METAL).noLootTable().noOcclusion()
-                    .lightLevel(s -> s.getValue(com.talviom.bodycamhorror.sabotage.EmergencyLampBlock.LIT) ? 5 : 0)));
+                    .lightLevel(s -> s.getValue(com.talviom.bodycamhorror.sabotage.EmergencyLampBlock.LIT) ? 3 : 0)));
 
     /** Лобби 1.0: тусклая лампа дневного света, на неё не действуют щитки и хоррор (LobbyLampBlock). */
     public static final RegistryObject<Block> LOBBY_LAMP = BLOCKS.register("lobby_lamp", () -> new com.talviom.bodycamhorror.lobby.LobbyLampBlock(

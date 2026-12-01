@@ -1,12 +1,17 @@
-"""Аварийная лампа (0.9): текстуры 32x32 и модели, потолочная и напольная, горит и погасла.
+"""Аварийная лампа (1.1): длинный плафон в два блока, на потолке или на стене. Текстуры 32x32, модели, blockstate.
 
 Usage: python -I tools/assets/make_emergency.py <repo root>
 Берёт помощники из make_blocks.py (тот же шум, грязь, ржавчина), но сам make_blocks.py не перезапускает,
 чтобы не трогать готовые текстуры ламп, щитка и генератора.
 
-Промышленная аварийная лампа: стальная плита, тёмно-красный стеклянный колпак в решётке.
-Красный приглушённый, цвета запёкшейся крови, без неона. Горит тускло (свет 5), только когда генератор выключен.
-Потолочная модель: x5..11 y10..16 z5..11. Напольная: то же, отражённое по высоте (y0..6).
+Промышленный аварийный светильник: стальная полоса-основание, корпус, длинная рифлёная трубка
+тёмно-красного стекла в проволочной решётке, торцевые заглушки. Красный приглушённый, цвета запёкшейся
+крови, без неона. Сам красный свет вокруг рисует шейдер (FOOTAGE_bh, см. tools/shaders/patch_footage.py).
+
+Модель лежит вдоль X и выходит за свой блок на полблока с каждой стороны: x -8..24 (два блока).
+Потолочная: основание у потолка (y 16), стекло снизу. Настенная: та же модель, повёрнутая x=90
+(основание к стене), длинная ось вдоль стены. Пола нет: на полу аварийная лампа не стоит.
+UV вдоль длинной оси сжаты вдвое (x -8..24 -> 0..16), чтобы не выйти за текстуру.
 """
 import json
 import sys
@@ -22,25 +27,31 @@ N = mb.N
 
 
 def tex_glass_on():
-    r = mb.rng(601)
+    """Трубка горит: по ширине (v) горячая середина и тёмные края, поперёк длины рифление стекла."""
+    r = mb.rng(611)
     yy, xx = np.mgrid[:N, :N]
-    d = np.sqrt((xx - N / 2 + 0.5) ** 2 + (yy - N / 2 + 0.5) ** 2) / (N / 2)
-    core = np.array([0.80, 0.20, 0.14])   # горячая середина колпака
-    rim = np.array([0.40, 0.06, 0.05])    # край, ближе к запёкшейся крови 7A1612
-    k = np.clip(1 - d, 0, 1)[..., None]
-    img = rim + (core - rim) * k ** 1.3
-    # Рифление стекла: горизонтальные полосы, и неровная пыль на нём.
-    img = img * (0.9 + 0.1 * np.sin(np.arange(N) * 1.6))[:, None, None]
-    img = img * (1 - 0.25 * mb.value_noise(r, 5)[..., None] * r.random((N, N, 1)))
+    across = np.abs(yy - N / 2 + 0.5) / (N / 2)            # 0 в середине трубки, 1 у края
+    core = np.array([0.86, 0.22, 0.15])
+    rim = np.array([0.38, 0.05, 0.04])                      # ближе к запёкшейся крови 7A1612
+    k = np.clip(1 - across, 0, 1)[..., None] ** 1.6
+    img = rim + (core - rim) * k
+    ribs = 0.86 + 0.14 * (0.5 + 0.5 * np.cos(xx * np.pi / 2))  # рёбра линзы каждые 4 px
+    img = img * ribs[..., None]
+    # Неровная пыль и потёки на стекле, тёмные пятна мёртвых мух у одного конца.
+    img = img * (1 - 0.3 * mb.value_noise(r, 5)[..., None] * r.random((N, N, 1)))
+    img[22:27, 3:6] *= 0.45
+    img[9:12, 26:28] *= 0.6
     return np.clip(img, 0, 1)
 
 
 def tex_glass_off():
-    r = mb.rng(602)
-    img = mb.base((52, 24, 22), r, var=0.08, grain=0.05)
-    img = img * (0.9 + 0.1 * np.sin(np.arange(N) * 1.6))[:, None, None]
+    r = mb.rng(612)
+    img = mb.base((50, 22, 20), r, var=0.08, grain=0.05)
+    yy, xx = np.mgrid[:N, :N]
+    img = img * (0.88 + 0.12 * (0.5 + 0.5 * np.cos(xx * np.pi / 2)))[..., None]
     img = mb.grime(img, r, 0.35, streaks=False)
-    img[6:20, 9] = np.clip(img[6:20, 9] * 1.6, 0, 1)  # блик на мёртвом стекле
+    img[11:13, :] = np.clip(img[11:13, :] * 1.5, 0, 1)    # блик на мёртвом стекле
+    img[22:27, 3:6] *= 0.5
     return np.clip(img, 0, 1)
 
 
@@ -56,13 +67,13 @@ def tex_plate():
     r = mb.rng(604)
     img = mb.base((88, 84, 76), r, var=0.07)
     img = mb.grime(img, r, 0.4)
-    img = mb.rust(img, r, 0.1)
+    img = mb.rust(img, r, 0.12)
     # Жёлто-чёрная полоса по краю, выцветшая почти до бурого.
     for x in range(N):
         if (x // 3) % 2 == 0:
             img[:2, x] = img[:2, x] * 0.3 + np.array([0.45, 0.36, 0.12]) * 0.7
             img[-2:, x] = img[-2:, x] * 0.3 + np.array([0.45, 0.36, 0.12]) * 0.7
-    img = mb.rivets(img, [(4, 4), (27, 4), (4, 27), (27, 27)])
+    img = mb.rivets(img, [(4, 6), (27, 6), (4, 25), (27, 25)])
     return mb.edge_darken(img, 1, 0.6)
 
 
@@ -74,58 +85,68 @@ TEXTURES = {
 }
 
 
-def flip_y(e):
-    """Отражение элемента по высоте (потолочная модель → напольная)."""
-    f, t = e["from"], e["to"]
-    e["from"] = [f[0], 16 - t[1], f[2]]
-    e["to"] = [t[0], 16 - f[1], t[2]]
-    faces = e["faces"]
-    up, down = faces.pop("up", None), faces.pop("down", None)
-    if up:
-        faces["down"] = up
-        if up.get("cullface") == "up":
-            up["cullface"] = "down"
-    if down:
-        faces["up"] = down
-    for face, entry in faces.items():
-        entry["uv"] = [round(v, 3) for v in mb.default_uv(face, e["from"], e["to"])] if face not in ("up", "down") else entry["uv"]
+def squeeze(v):
+    return [(v[0] + 8) / 2, v[1], v[2]]
+
+
+def el(name, f, t, tex, cull=None, emissive=False):
+    """Кубоид, у которого UV считаются по сжатой вдвое оси X (модель длиной 32 вместо 16)."""
+    e = mb.el(name, f, t, tex, cull=cull, emissive=emissive)
+    for face, entry in e["faces"].items():
+        entry["uv"] = [round(v, 3) for v in mb.default_uv(face, squeeze(f), squeeze(t))]
     return e
 
 
-def emergency(lit, floor):
+def emergency(lit):
     els = [
-        mb.el("plate", (4.5, 15, 4.5), (11.5, 16, 11.5), "plate", cull=("up",)),
-        mb.el("collar", (5.5, 14, 5.5), (10.5, 15, 10.5), "cage"),
-        mb.el("glass", (6, 10.5, 6), (10, 14, 10), "glass", emissive=lit),
-        mb.el("glass tip", (6.75, 10, 6.75), (9.25, 10.5, 9.25), "glass", emissive=lit),
-        # Решётка: четыре прута по углам и обод снизу.
-        mb.el("bar nw", (5.5, 10.25, 5.5), (6, 14, 6), "cage"),
-        mb.el("bar ne", (10, 10.25, 5.5), (10.5, 14, 6), "cage"),
-        mb.el("bar sw", (5.5, 10.25, 10), (6, 14, 10.5), "cage"),
-        mb.el("bar se", (10, 10.25, 10), (10.5, 14, 10.5), "cage"),
-        mb.el("ring n", (5.5, 10, 5.5), (10.5, 10.5, 6), "cage"),
-        mb.el("ring s", (5.5, 10, 10), (10.5, 10.5, 10.5), "cage"),
-        mb.el("ring w", (5.5, 10, 6), (6, 10.5, 10), "cage"),
-        mb.el("ring e", (10, 10, 6), (10.5, 10.5, 10), "cage"),
-        mb.el("cross", (7.75, 10, 5.5), (8.25, 10.5, 10.5), "cage"),
+        el("base", (-8, 15, 4.5), (24, 16, 11.5), "plate"),
+        el("body", (-7, 13, 5), (23, 15, 11), "cage"),
+        el("cap w", (-7, 10, 5.25), (-6, 13, 10.75), "cage"),
+        el("cap e", (22, 10, 5.25), (23, 13, 10.75), "cage"),
+        el("glass", (-6, 10.5, 6), (22, 13, 10), "glass", emissive=lit),
+        # Решётка: два продольных прута снизу и поперечные дуги.
+        el("rail n", (-6, 10, 5.5), (22, 10.5, 6), "cage"),
+        el("rail s", (-6, 10, 10), (22, 10.5, 10.5), "cage"),
     ]
-    if floor:
-        els = [flip_y(e) for e in els]
+    for i, x in enumerate((-2, 3.5, 9, 14.5, 20)):
+        els.append(el(f"hoop {i}", (x - 0.25, 10, 5.5), (x + 0.25, 10.5, 10.5), "cage"))
+        els.append(el(f"hoop {i} n", (x - 0.25, 10.25, 5.5), (x + 0.25, 13, 6), "cage"))
+        els.append(el(f"hoop {i} s", (x - 0.25, 10.25, 10), (x + 0.25, 13, 10.5), "cage"))
     tex = {"particle": "emergency_plate", "plate": "emergency_plate", "cage": "emergency_cage",
            "glass": "emergency_glass_on" if lit else "emergency_glass_off"}
-    rot = [30, 225, 0] if floor else [-30, 225, 0]
-    centre = (8, 3, 8) if floor else (8, 13, 8)
-    m = mb.model(tex, els, mb.display(rot, mb.centre_translation(rot, 0.625, centre)), ao=False)
+    rot = [-30, 225, 0]
+    m = mb.model(tex, els, mb.display(rot, mb.centre_translation(rot, 0.4, (8, 13, 8)), scale=0.4), ao=False)
     m["credit"] = "Bodycam Horror, generated by tools/assets/make_emergency.py"
     return m
 
 
 MODELS = {
-    "emergency_lamp": lambda: emergency(True, False),
-    "emergency_lamp_off": lambda: emergency(False, False),
-    "emergency_lamp_floor": lambda: emergency(True, True),
-    "emergency_lamp_floor_off": lambda: emergency(False, True),
+    "emergency_lamp": lambda: emergency(True),
+    "emergency_lamp_off": lambda: emergency(False),
 }
+
+# Потолок: FACING задаёт длинную ось (восток-запад = вдоль X, север-юг = вдоль Z).
+# Стена: FACING = куда лампа смотрит, основание прижато к стене с обратной стороны.
+# Поворот x=90 переводит верх модели (основание) на север, дальше поворот по y.
+WALL_Y = {"south": 0, "west": 90, "north": 180, "east": 270}
+CEIL_Y = {"east": 0, "west": 0, "north": 90, "south": 90}
+
+
+def blockstate():
+    v = {}
+    for lit in (True, False):
+        model = "bodycamhorror:block/emergency_lamp" + ("" if lit else "_off")
+        for facing in ("north", "south", "west", "east"):
+            key = f"facing={facing},lit={str(lit).lower()}"
+            c = {"model": model}
+            if CEIL_Y[facing]:
+                c["y"] = CEIL_Y[facing]
+            v[key + ",wall=false"] = c
+            w = {"model": model, "x": 90}
+            if WALL_Y[facing]:
+                w["y"] = WALL_Y[facing]
+            v[key + ",wall=true"] = w
+    return {"variants": v}
 
 
 def main():
@@ -137,22 +158,20 @@ def main():
         Image.fromarray(img, "RGB").save(tex_dir / f"{name}.png", optimize=True)
         print("texture", name)
     mdir = assets / "models/block"
+    for old in ("emergency_lamp_floor", "emergency_lamp_floor_off"):
+        (mdir / f"{old}.json").unlink(missing_ok=True)
     for name, fn in MODELS.items():
         m = fn()
         for e in m["elements"]:
             for i in range(3):
-                assert 0 <= e["from"][i] < e["to"][i] <= 16, f"{name}/{e['name']} out of bounds"
+                assert -16 <= e["from"][i] < e["to"][i] <= 32, f"{name}/{e['name']} out of bounds"
+            for face in e["faces"].values():
+                assert all(0 <= u <= 16 for u in face["uv"]), f"{name}/{e['name']} uv {face['uv']}"
         (mdir / f"{name}.json").write_text(json.dumps(m, indent=2) + "\n", encoding="utf-8")
         print(f"model {name}: {len(m['elements'])} elements")
     (assets / "models/item/emergency_lamp.json").write_text(
         json.dumps({"parent": "bodycamhorror:block/emergency_lamp"}, indent=2) + "\n", encoding="utf-8")
-    bs = {"variants": {
-        "floor=false,lit=true": {"model": "bodycamhorror:block/emergency_lamp"},
-        "floor=false,lit=false": {"model": "bodycamhorror:block/emergency_lamp_off"},
-        "floor=true,lit=true": {"model": "bodycamhorror:block/emergency_lamp_floor"},
-        "floor=true,lit=false": {"model": "bodycamhorror:block/emergency_lamp_floor_off"},
-    }}
-    (assets / "blockstates/emergency_lamp.json").write_text(json.dumps(bs, indent=2) + "\n", encoding="utf-8")
+    (assets / "blockstates/emergency_lamp.json").write_text(json.dumps(blockstate(), indent=2) + "\n", encoding="utf-8")
     print("blockstate and item model")
 
 
