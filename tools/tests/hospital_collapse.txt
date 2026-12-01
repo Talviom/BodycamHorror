@@ -1,0 +1,105 @@
+# 1.1: проверка обрушения «Больницы» в готовом мире (make-world.ps1: больница в 0 120 0, точка схемы (x, y, z) = (2+x, 120+y, 10+z)).
+# Перед запуском: копия D:\Minecraft\dist\worlds\Bodycam Bolnitsa 1 в run\saves\New World.
+# Запуск: gradlew runClient -PbhFurniture -PbhSize=1920x1080 -PbhTest=tools/tests/hospital_collapse.txt
+# Кадры: run/screenshots/c11_*.png. Результат: [bh-test] DONE failures=0, в логе «[BH tenant] the Tenant woke at 57, 114, 40».
+
+bh status
+expect Loot points: 10
+expect Specimen points: 8
+expect Spawns: alpha 6, bravo 6
+bh tape test
+expect Specimen
+bh loot test
+time set noon
+gamemode spectator Dev
+hud off
+
+# --- сверху и со стороны обвала ---
+tp Dev 46.5 205 40.5 0 90
+wait 100
+shot c11_top
+tp Dev -14.5 150 40.5 -90 32
+wait 80
+shot c11_from_west
+tp Dev 46.5 150 105.5 180 36
+wait 80
+shot c11_from_south
+
+# --- улица: восточный двор засыпан до забора ---
+tp Dev 50.5 121.6 12.5 -90 5
+wait 60
+shot c11_street_north
+tp Dev 49.5 121.6 69.5 -90 5
+wait 60
+shot c11_street_south
+
+# --- изнутри: завал у края этажей ---
+tp Dev 47.5 121.6 24.5 -90 5
+wait 60
+shot c11_floor1_north
+tp Dev 47.5 126.6 24.5 -90 5
+wait 60
+shot c11_floor2_north
+tp Dev 47.5 121.6 56.5 -90 5
+wait 60
+shot c11_floor1_south
+tp Dev 47.5 126.6 56.5 -90 5
+wait 60
+shot c11_floor2_south
+
+# --- яма Жильца ---
+tp Dev 46.5 124 31.5 -45 28
+wait 60
+shot c11_pit_from_nw
+tp Dev 57.5 136 40.5 0 90
+wait 60
+shot c11_pit_above
+tp Dev 59.5 115.6 43.5 135 -18
+wait 60
+shot c11_pit_floor_slope
+
+# --- проломы ---
+tp Dev 9.5 121.6 40.5 -90 5
+wait 60
+shot c11_breach_ambulance
+tp Dev 42.5 121.6 13.5 0 5
+wait 60
+shot c11_breach_vestibule
+tp Dev 24.5 121.6 66.5 180 5
+wait 60
+shot c11_breach_pharmacy
+tp Dev 31.5 121.6 44.5 90 5
+wait 60
+shot c11_breach_showers
+tp Dev 35.5 121.6 36.5 180 5
+wait 60
+shot c11_breach_lab
+tp Dev 32.5 121.6 55.5 180 5
+wait 60
+shot c11_breach_dressing
+tp Dev 6.5 121.6 25.5 -90 -18
+wait 60
+shot c11_breach_ward1
+
+# --- спавны ---
+tp Dev 46.5 121.6 21.5 0 10
+wait 60
+shot c11_spawn_a
+tp Dev 25.5 121.6 59.5 180 10
+wait 60
+shot c11_spawn_b
+
+# --- Жилец просыпается в яме (тестовый матч, 30 с после старта) ---
+time set midnight
+gamemode adventure Dev
+bh team alpha Dev
+bh start test
+expect Test match started
+wait 1100
+gamemode spectator Dev
+tp Dev 54.5 118 36.5 -160 35
+wait 60
+shot c11_tenant_pit
+bh stop
+gamemode adventure Dev
+hud on
